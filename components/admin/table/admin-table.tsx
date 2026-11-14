@@ -11,13 +11,16 @@ interface AdminTableProps<T> {
   data: T[];
   columns: ColumnDef<T>[];
   rowHref?: (row: T) => string;
+  searchQuery?: string;
 }
 
 export function AdminTable<T extends { id: string | number }>({
   data,
   columns,
   rowHref,
+  searchQuery,
 }: AdminTableProps<T>) {
+  const trimmedQuery = searchQuery?.trim();
   return (
     <div className="flex flex-col gap-3">
       {/* Optional Header Row for column labels on larger screens */}
@@ -47,7 +50,18 @@ export function AdminTable<T extends { id: string | number }>({
       <div className="flex flex-col gap-3">
         {data.length === 0 ? (
           <div className="text-center p-12 bg-muted/20 border border-dashed border-border rounded-xl">
-            <p className="text-muted-foreground">No records found.</p>
+            {trimmedQuery ? (
+              <>
+                <p className="text-foreground font-medium">
+                  No results found for &ldquo;{trimmedQuery}&rdquo;.
+                </p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Try a different search term or clear the search filter.
+                </p>
+              </>
+            ) : (
+              <p className="text-muted-foreground">No records found.</p>
+            )}
           </div>
         ) : (
           data.map((row) => {

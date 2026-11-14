@@ -1,11 +1,29 @@
 import { db } from "@/db";
+import { reviews } from "@/db/schema";
+import { ilike, or, sql } from "drizzle-orm";
 import { AdminTable, ColumnDef } from "@/components/admin/table/admin-table";
 import { AdminHeader } from "@/components/admin/table/admin-header";
+import { EntitySearch } from "@/components/admin/entity-search";
 import { AdminAction } from "@/components/admin/admin-action";
 import { StarIcon } from "lucide-react";
 
-export default async function ReviewsListPage() {
+export default async function ReviewsListPage(props: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const searchParams = await props.searchParams;
+  const searchQuery = searchParams.q?.trim() || "";
+  const pattern = searchQuery ? `%${searchQuery}%` : null;
+
   const allReviews = await db.query.reviews.findMany({
+    where: pattern
+      ? or(
+          ilike(reviews.authorName, pattern),
+          ilike(
+            sql`COALESCE(${reviews.text}->>'es', ${reviews.text}#>>'{}', '')`,
+            pattern,
+          ),
+        )
+      : undefined,
     orderBy: (reviews, { asc }) => [asc(reviews.orderIndex)],
   });
 
@@ -69,11 +87,14 @@ export default async function ReviewsListPage() {
         subtitle="Manage the hand-picked reviews shown on the homepage slider"
         actionLabel="+ Add Review"
         actionHref="/admin/reviews/new"
-      />
+      >
+        <EntitySearch placeholder="Search reviews..." value={searchQuery} />
+      </AdminHeader>
       <AdminTable
         data={allReviews}
         columns={columns}
         rowHref={(review) => `/admin/reviews/${review.id}`}
+        searchQuery={searchQuery}
       />
     </div>
   );

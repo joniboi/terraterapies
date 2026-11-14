@@ -1,13 +1,28 @@
 import { db } from "@/db";
+import { serviceGroups } from "@/db/schema";
+import { ilike, or, sql } from "drizzle-orm";
 import { AdminHeader } from "@/components/admin/table/admin-header";
 import { AdminTable, ColumnDef } from "@/components/admin/table/admin-table";
+import { EntitySearch } from "@/components/admin/entity-search";
 import Image from "next/image";
 
 export const dynamic = "force-dynamic";
 
-export default async function ServiceGroupsPage() {
+export default async function ServiceGroupsPage(props: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const searchParams = await props.searchParams;
+  const searchQuery = searchParams.q?.trim() || "";
+  const pattern = searchQuery ? `%${searchQuery}%` : null;
+
   // Query all service groups and eager load relations so we can count them
   const groups = await db.query.serviceGroups.findMany({
+    where: pattern
+      ? or(
+          ilike(sql`${serviceGroups.label}->>'es'`, pattern),
+          ilike(serviceGroups.slug, pattern),
+        )
+      : undefined,
     orderBy: (groups, { asc }) => [asc(groups.orderIndex)],
     with: {
       categories: true,
@@ -94,11 +109,17 @@ export default async function ServiceGroupsPage() {
         subtitle="Manage the top-level structural families of your catalog."
         actionLabel="+ Add Group"
         actionHref="/admin/service-groups/new"
-      />
+      >
+        <EntitySearch
+          placeholder="Search service groups..."
+          value={searchQuery}
+        />
+      </AdminHeader>
       <AdminTable
         data={groups}
         columns={columns}
         rowHref={(group) => `/admin/service-groups/${group.id}`}
+        searchQuery={searchQuery}
       />
     </div>
   );

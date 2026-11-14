@@ -1,10 +1,37 @@
 import { db } from "@/db";
+import { categories, serviceGroups } from "@/db/schema";
+import { eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { AdminTable, ColumnDef } from "@/components/admin/table/admin-table";
 import { AdminHeader } from "@/components/admin/table/admin-header";
+import { EntitySearch } from "@/components/admin/entity-search";
 import Image from "next/image";
 
-export default async function CategoriesListPage() {
+export default async function CategoriesListPage(props: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const searchParams = await props.searchParams;
+  const searchQuery = searchParams.q?.trim() || "";
+  const pattern = searchQuery ? `%${searchQuery}%` : null;
+
+  const matchingCategoryIds = pattern
+    ? db
+        .select({ id: categories.id })
+        .from(categories)
+        .innerJoin(serviceGroups, eq(categories.groupId, serviceGroups.id))
+        .where(
+          or(
+            ilike(sql`${categories.title}->>'es'`, pattern),
+            ilike(categories.slug, pattern),
+            ilike(sql`${serviceGroups.label}->>'es'`, pattern),
+            ilike(serviceGroups.slug, pattern),
+          ),
+        )
+    : null;
+
   const allCategories = await db.query.categories.findMany({
+    where: matchingCategoryIds
+      ? inArray(categories.id, matchingCategoryIds)
+      : undefined,
     with: { group: true },
     orderBy: (categories, { asc }) => [asc(categories.orderIndex)],
   });
@@ -79,11 +106,14 @@ export default async function CategoriesListPage() {
         subtitle="Manage families of treatments (e.g., Facials, Oriental)"
         actionLabel="+ Add Category"
         actionHref="/admin/categories/new"
-      />
+      >
+        <EntitySearch placeholder="Search categories..." value={searchQuery} />
+      </AdminHeader>
       <AdminTable
         data={allCategories}
         columns={columns}
         rowHref={(category) => `/admin/categories/${category.id}`}
+        searchQuery={searchQuery}
       />
     </div>
   );

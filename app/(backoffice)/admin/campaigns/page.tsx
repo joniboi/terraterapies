@@ -1,17 +1,30 @@
 // app/(backoffice)/admin/campaigns/page.tsx
 import { db } from "@/db";
-import { sql } from "drizzle-orm";
-import { campaignReservations } from "@/db/schema";
+import { ilike, or, sql } from "drizzle-orm";
+import { campaignReservations, campaigns } from "@/db/schema";
 import { AdminHeader } from "@/components/admin/table/admin-header";
 import { AdminTable, ColumnDef } from "@/components/admin/table/admin-table";
+import { EntitySearch } from "@/components/admin/entity-search";
 import { getCampaignOperationalStatus } from "@/app/lib/campaign-targeting";
 import { CampaignWithRelations } from "@/types/definitions";
 import CampaignActionsCell from "./_components/campaign-actions-cell";
-
 export const dynamic = "force-dynamic";
 
-export default async function AdminCampaignsPage() {
+export default async function AdminCampaignsPage(props: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const searchParams = await props.searchParams;
+  const searchQuery = searchParams.q?.trim() || "";
+  const pattern = searchQuery ? `%${searchQuery}%` : null;
+
   const allCampaigns = (await db.query.campaigns.findMany({
+    where: pattern
+      ? or(
+          ilike(campaigns.name, pattern),
+          ilike(campaigns.slug, pattern),
+          ilike(sql`${campaigns.headline}->>'es'`, pattern),
+        )
+      : undefined,
     orderBy: (c, { desc }) => [desc(c.createdAt)],
     with: {
       serviceGroupTargets: { columns: { serviceGroupId: true } },
@@ -152,11 +165,14 @@ export default async function AdminCampaignsPage() {
         subtitle="Configure seasonal discounts, dynamic targets, and purchase quotas."
         actionLabel="+ New Campaign"
         actionHref="/admin/campaigns/new"
-      />
+      >
+        <EntitySearch placeholder="Search campaigns..." value={searchQuery} />
+      </AdminHeader>
 
       <AdminTable<CampaignWithRelations>
         data={campaignsWithUsage}
         columns={columns}
+        searchQuery={searchQuery}
       />
     </div>
   );

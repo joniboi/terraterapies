@@ -1,24 +1,40 @@
 import { db } from "@/db";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, ilike, or } from "drizzle-orm";
 import * as schema from "@/db/schema";
 import { GiftCardActions } from "@/app/(backoffice)/admin/gift-cards/_components/gift-card-actions";
 import { AdminHeader } from "@/components/admin/table/admin-header";
 import { AdminTable, ColumnDef } from "@/components/admin/table/admin-table";
-
+import { EntitySearch } from "@/components/admin/entity-search";
 import { GiftCardStatusFilter } from "./_components/gift-cards-filter";
 
 export const metadata = { title: "Gift Cards Log | Admin" };
 
 export default async function AdminGiftCardsPage(props: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; q?: string }>;
 }) {
   const searchParams = await props.searchParams;
   const statusFilter = searchParams.status;
+  const searchQuery = searchParams.q?.trim() || "";
+  const pattern = searchQuery ? `%${searchQuery}%` : null;
+
+  const conditions = [];
+  if (statusFilter) {
+    conditions.push(eq(schema.giftCards.status, statusFilter));
+  }
+  if (pattern) {
+    conditions.push(
+      or(
+        ilike(schema.giftCards.locatorCode, pattern),
+        ilike(schema.giftCards.treatmentNameSnapshot, pattern),
+        ilike(schema.giftCards.buyerName, pattern),
+        ilike(schema.giftCards.buyerEmail, pattern),
+        ilike(schema.giftCards.recipientName, pattern),
+      ),
+    );
+  }
 
   const cards = await db.query.giftCards.findMany({
-    where: statusFilter
-      ? eq(schema.giftCards.status, statusFilter as any)
-      : undefined,
+    where: conditions.length > 0 ? and(...conditions) : undefined,
     orderBy: [desc(schema.giftCards.purchasedAt)],
   });
 
@@ -113,9 +129,15 @@ export default async function AdminGiftCardsPage(props: {
         actionLabel="+ Create Manual"
         actionHref="/admin/gift-cards/new"
       >
-        <GiftCardStatusFilter currentStatus={statusFilter} />
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <EntitySearch
+            placeholder="Search gift cards..."
+            value={searchQuery}
+          />
+          <GiftCardStatusFilter currentStatus={statusFilter} />
+        </div>
       </AdminHeader>
-      <AdminTable data={cards} columns={columns} />
+      <AdminTable data={cards} columns={columns} searchQuery={searchQuery} />
     </div>
   );
 }

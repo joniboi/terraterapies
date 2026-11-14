@@ -1,13 +1,46 @@
 import { AdminHeader } from "@/components/admin/table/admin-header";
 import { AdminTable, ColumnDef } from "@/components/admin/table/admin-table";
+import { EntitySearch } from "@/components/admin/entity-search";
 import { db } from "@/db";
+import { categories, serviceGroups, treatments } from "@/db/schema";
+import { eq, ilike, inArray, or, sql } from "drizzle-orm";
 
 export const metadata = {
   title: "Treatments | Admin",
 };
 
-export default async function AdminServicesList() {
+export default async function AdminServicesList(props: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const searchParams = await props.searchParams;
+  const searchQuery = searchParams.q?.trim() || "";
+  const pattern = searchQuery ? `%${searchQuery}%` : null;
+
+  const matchingTreatmentIds = pattern
+    ? db
+        .select({ id: treatments.id })
+        .from(treatments)
+        .leftJoin(categories, eq(treatments.categoryId, categories.id))
+        .innerJoin(
+          serviceGroups,
+          eq(treatments.serviceGroupId, serviceGroups.id),
+        )
+        .where(
+          or(
+            ilike(sql`${treatments.title}->>'es'`, pattern),
+            ilike(treatments.slug, pattern),
+            ilike(sql`${categories.title}->>'es'`, pattern),
+            ilike(categories.slug, pattern),
+            ilike(sql`${serviceGroups.label}->>'es'`, pattern),
+            ilike(serviceGroups.slug, pattern),
+          ),
+        )
+    : null;
+
   const rawTreatments = await db.query.treatments.findMany({
+    where: matchingTreatmentIds
+      ? inArray(treatments.id, matchingTreatmentIds)
+      : undefined,
     with: {
       category: true,
       serviceGroup: true,
@@ -111,11 +144,14 @@ export default async function AdminServicesList() {
         subtitle="Manage individual massages, prices, and promos."
         actionLabel="+ Add New Treatment"
         actionHref="/admin/treatments/new"
-      />
+      >
+        <EntitySearch placeholder="Search treatments..." value={searchQuery} />
+      </AdminHeader>
       <AdminTable
         data={treatmentsList}
         columns={columns}
         rowHref={(treatment) => `/admin/treatments/${treatment.id}`}
+        searchQuery={searchQuery}
       />
     </div>
   );
