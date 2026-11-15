@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { Resend } from "resend";
-import { renderToBuffer } from "@react-pdf/renderer";
+import { renderGiftCardPdfBuffer } from "@/app/lib/render-gift-card-pdf";
 import { GiftCardPdf } from "@/components/pdf/giftcardpdf";
 import { generateLocator } from "@/utils/locator";
 import { getDictionary } from "@/app/lib/getDictionary";
@@ -168,25 +168,28 @@ export async function POST(req: Request) {
       margin: 1,
     });
     const dict = await getDictionary(lang || "es");
+    const pdfData = {
+      buyerName: buyerName || "",
+      receiverName: receiverName || "",
+      message: message || "",
+      treatmentName: treatmentName || "",
+      duration: duration || "",
+    };
 
-    const pdfBuffer = await renderToBuffer(
-      (
-        <GiftCardPdf
-          data={{
-            buyerName: buyerName || "",
-            receiverName: receiverName || "",
-            message: message || "",
-            treatmentName: treatmentName || "",
-            duration: duration || "",
-          }}
-          locator={locator}
-          labels={dict.giftCard}
-          lang={lang || "es"}
-          qrCodeDataUrl={qrCodeDataUrl}
-          settings={settings}
-        />
-      ) as any,
-    );
+    const pdfBuffer = await renderGiftCardPdfBuffer({
+      data: {
+        buyerName: buyerName || "",
+        receiverName: receiverName || "",
+        message: message || "",
+        treatmentName: treatmentName || "",
+        duration: duration || "",
+      },
+      locator,
+      labels: dict.giftCard,
+      lang: lang || "es",
+      qrCodeDataUrl,
+      settings,
+    });
 
     // 4. Send Confirmation Email to Buyer
     if (customerEmail) {

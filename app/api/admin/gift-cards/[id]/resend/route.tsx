@@ -3,11 +3,10 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { auth } from "@/auth";
-import { renderToBuffer } from "@react-pdf/renderer";
-import { GiftCardPdf } from "@/components/pdf/giftcardpdf";
 import { getDictionary } from "@/app/lib/getDictionary";
 import QRCode from "qrcode";
 import { Resend } from "resend";
+import { renderGiftCardPdfBuffer } from "@/app/lib/render-gift-card-pdf";
 
 export const dynamic = "force-dynamic";
 
@@ -47,24 +46,20 @@ export async function POST(
 
     const dict = await getDictionary(lang as "es" | "en" | "ca");
 
-    const pdfBuffer = await renderToBuffer(
-      (
-        <GiftCardPdf
-          data={{
-            buyerName: card.buyerName,
-            receiverName: card.recipientName,
-            message: card.messageSnapshot || "",
-            treatmentName: card.treatmentNameSnapshot,
-            duration: card.durationSnapshot,
-          }}
-          locator={card.locatorCode}
-          labels={dict.giftCard}
-          lang={lang}
-          qrCodeDataUrl={qrCodeDataUrl}
-          settings={settings}
-        />
-      ) as any,
-    );
+    const pdfBuffer = await renderGiftCardPdfBuffer({
+      data: {
+        buyerName: card.buyerName,
+        receiverName: card.recipientName,
+        message: card.messageSnapshot || "",
+        treatmentName: card.treatmentNameSnapshot,
+        duration: card.durationSnapshot,
+      },
+      locator: card.locatorCode,
+      labels: dict.giftCard,
+      lang,
+      qrCodeDataUrl,
+      settings,
+    });
 
     const filename = `Regalo-${settings.businessName.replace(/\s+/g, "-")}-${card.locatorCode}.pdf`;
 

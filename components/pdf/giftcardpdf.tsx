@@ -13,8 +13,12 @@ import { SiteSettings } from "@/types/definitions";
 
 // 1. REGISTER CUSTOM FONTS
 // Make sure these files are in public/fonts/
-const fontUrl = (name: string) =>
-  `${process.env.NEXT_PUBLIC_URL}/fonts/${name}`;
+const baseUrl =
+  typeof window !== "undefined"
+    ? window.location.origin
+    : process.env.NEXT_PUBLIC_URL || "";
+
+const fontUrl = (name: string) => `${baseUrl}/fonts/${name}`;
 
 // 1. Intro Rust (OTF)
 Font.register({
@@ -42,6 +46,28 @@ Font.register({
     },
   ],
 });
+
+// 4. Emoji Source (Twemoji PNGs including Unicode 15 hearts like 🩷 🩵 🩶)
+Font.registerEmojiSource({
+  format: "png",
+  builder(code) {
+    const cleanCode = code.replace(/-fe0f/g, "");
+    const url = `https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/72x72/${cleanCode}.png`;
+    console.log("Emoji code:", code, "->", url);
+    return url;
+  },
+});
+
+// Convert plain-text heart symbols (missing from Intro Rust) into emoji hearts
+const normalizeHearts = (text: string) =>
+  text
+    .replace(/♥/g, "❤️")
+    .replace(/♡/g, "🤍")
+    .replace(/🩷/g, "💖")
+    .replace(/🩵/g, "💙")
+    .replace(/🩶/g, "🤍")
+    // Turn unsupported gender ZWJ emojis (🤷‍♂️, 🤦‍♀️) into base emojis (🤷, 🤦)
+    .replace(/\u200D[\u2640\u2642]\uFE0F?/g, "");
 
 // 1. DEFINE THE LABELS INTERFACE
 interface GiftCardLabels {
@@ -82,7 +108,7 @@ export const GiftCardPdf = ({
   settings,
 }: GiftCardPdfProps) => {
   const rawPath = settings.pdfBackgroundUrl;
-  const backgroundUrl = `${process.env.NEXT_PUBLIC_URL}${rawPath}`;
+  const backgroundUrl = rawPath ? `${baseUrl}${rawPath}` : "";
 
   // Dynamic Date Formatting based on Language
   const purchaseDate = new Date().toLocaleDateString(
@@ -189,6 +215,31 @@ export const GiftCardPdf = ({
     },
   });
 
+  const EMOJI_SPLIT_REGEX = new RegExp(
+    "((?:\\p{Regional_Indicator}{2})|(?:\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})?(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})?)*))",
+    "gu",
+  );
+
+  const EMOJI_TEST_REGEX = new RegExp(
+    "^(?:(?:\\p{Regional_Indicator}{2})|(?:\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})?(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})?)*))$",
+    "u",
+  );
+
+  const renderTextWithEmojis = (text: string) =>
+    normalizeHearts(text)
+      .split(EMOJI_SPLIT_REGEX)
+      .filter(Boolean)
+      .map((part, index) =>
+        EMOJI_TEST_REGEX.test(part) ? (
+          <Text key={index}>
+            {part}
+            {"  "}
+          </Text>
+        ) : (
+          <Text key={index}>{part}</Text>
+        ),
+      );
+
   return (
     <Document>
       <Page size={[1724, 947]} style={styles.page}>
@@ -209,8 +260,12 @@ export const GiftCardPdf = ({
 
         {/* 2. Values */}
         <View style={styles.valuesContainer}>
-          <Text style={styles.valueText}>{data.buyerName}</Text>
-          <Text style={styles.valueText}>{data.receiverName}</Text>
+          <Text style={styles.valueText}>
+            {renderTextWithEmojis(data.buyerName)}
+          </Text>
+          <Text style={styles.valueText}>
+            {renderTextWithEmojis(data.receiverName)}
+          </Text>
           <Text style={styles.valueText}>{purchaseDate}</Text>
           <Text style={styles.valueText}>
             {data.treatmentName} ({data.duration})
@@ -219,7 +274,7 @@ export const GiftCardPdf = ({
             style={{ ...styles.valueText, marginTop: 20 }}
             hyphenationCallback={(word) => [word]}
           >
-            {data.message || "-"}
+            {data.message ? renderTextWithEmojis(data.message) : "-"}
           </Text>
         </View>
 

@@ -4,8 +4,7 @@ import { auth } from "@/auth";
 import { NextResponse } from "next/server";
 import { generateLocator } from "@/utils/locator";
 import { getDictionary } from "@/app/lib/getDictionary";
-import { GiftCardPdf } from "@/components/pdf/giftcardpdf";
-import { renderToBuffer } from "@react-pdf/renderer";
+import { renderGiftCardPdfBuffer } from "@/app/lib/render-gift-card-pdf";
 import { Resend } from "resend";
 import QRCode from "qrcode";
 
@@ -68,24 +67,20 @@ export async function POST(req: Request) {
 
     const dict = await getDictionary(lang || "es");
 
-    const pdfBuffer = await renderToBuffer(
-      (
-        <GiftCardPdf
-          data={{
-            buyerName,
-            receiverName: recipientName,
-            message,
-            treatmentName,
-            duration,
-          }}
-          locator={locator}
-          labels={dict.giftCard}
-          lang={lang || "es"}
-          qrCodeDataUrl={qrCodeDataUrl}
-          settings={settings}
-        />
-      ) as any,
-    );
+    const pdfBuffer = await renderGiftCardPdfBuffer({
+      data: {
+        buyerName: buyerName || "",
+        receiverName: recipientName || "",
+        message: message || "",
+        treatmentName: treatmentName || "",
+        duration: duration || "",
+      },
+      locator,
+      labels: dict.giftCard, // -> labels: dict.giftCard,
+      lang: lang || "es",
+      qrCodeDataUrl,
+      settings,
+    });
 
     // 3. BRANDED EMAIL TO CUSTOMER
     await resend.emails.send({

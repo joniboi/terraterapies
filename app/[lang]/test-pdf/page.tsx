@@ -1,32 +1,46 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { GiftCardPdf } from "@/components/pdf/giftcardpdf"; // Check your casing
+import { useParams } from "next/navigation";
+import { GiftCardPdf } from "@/components/pdf/giftcardpdf";
 import QRCode from "qrcode";
-import dictionaryEs from "@/dictionaries/es.json"; // Import the Spanish labels
+import dictionaryEs from "@/dictionaries/es.json";
+import dictionaryCa from "@/dictionaries/ca.json";
+import dictionaryEn from "@/dictionaries/en.json";
 import { useEffect, useState } from "react";
 
-// PDFViewer must be imported dynamically to avoid server-side errors
 const PDFViewer = dynamic(
   () => import("@react-pdf/renderer").then((mod) => mod.PDFViewer),
   { ssr: false },
 );
 
+const dictionaries = {
+  es: dictionaryEs,
+  ca: dictionaryCa,
+  en: dictionaryEn,
+} as const;
+
 export default function TestPdfPage() {
+  const params = useParams<{ lang: string }>();
+  const lang = (params?.lang as keyof typeof dictionaries) || "es";
+  const dict = dictionaries[lang] ?? dictionaryEs;
+
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
+
   useEffect(() => {
-    // Generate QR in the browser for testing
-    QRCode.toDataURL(`${process.env.NEXT_PUBLIC_URL}/verify?loc=JP-040126-001`)
+    const origin = window.location.origin;
+    QRCode.toDataURL(`${origin}/verify?loc=JP-040126-001`)
       .then(setQrDataUrl)
       .catch(console.error);
   }, []);
+
   const dummyData = {
-    buyerName: "Juan Pérez",
+    buyerName: "Juan Pérez ❤️",
     receiverName: "Maria García",
     treatmentName: "Masaje Tailandés Tradicional",
     duration: "60 minutos",
     message:
-      "Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book.",
+      "¡Feliz cumpleaños! Espero que disfrutes mucho de este regalo ❤️💕✨😊",
   };
 
   const dummySettings = {
@@ -38,23 +52,26 @@ export default function TestPdfPage() {
     addressLocality: "Sant Cugat",
     postalCode: "08172",
     addressCountry: "ES",
+    mapsLink: "https://maps.google.com",
     aboutImage: null,
-    logoUrl: null, // You can put a real URL here to test the logo in the PDF
+    logoUrl: null,
     faviconUrl: null,
     pdfBackgroundUrl: "/uploads/01757888-122c-4df9-9970-2ec4dd5ecd28.jpg",
     heroTagline: { es: "", ca: "", en: "" },
     aboutUsText: { es: "", ca: "", en: "" },
     partners: [],
   };
+
   if (!qrDataUrl) return <div>Cargando...</div>;
+
   return (
     <div className="h-screen w-screen">
       <PDFViewer className="w-full h-full">
         <GiftCardPdf
           data={dummyData}
           locator="JP-040126-001"
-          labels={dictionaryEs.giftCard} // <--- Pass the labels from JSON
-          lang="es" // <--- Pass the language code
+          labels={dict.giftCard}
+          lang={lang}
           qrCodeDataUrl={qrDataUrl}
           settings={dummySettings as any}
         />

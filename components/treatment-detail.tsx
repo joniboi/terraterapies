@@ -185,6 +185,7 @@ export default function TreatmentDetail({
               value={form.from}
               onChange={(e) => setForm({ ...form, from: e.target.value })}
               color="light"
+              maxLength={120}
               required
             />
             <Input
@@ -192,6 +193,7 @@ export default function TreatmentDetail({
               value={form.to}
               onChange={(e) => setForm({ ...form, to: e.target.value })}
               color="light"
+              maxLength={120}
               required
             />
             <Textarea
@@ -200,6 +202,7 @@ export default function TreatmentDetail({
               onChange={(e) => setForm({ ...form, message: e.target.value })}
               rows={4}
               color="light"
+              maxLength={450}
             />
           </div>
 
