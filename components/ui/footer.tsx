@@ -5,7 +5,7 @@ import Link from "next/link";
 import Logo from "./logo";
 import { ChevronDown } from "lucide-react";
 import { routes, getLocalizedRoute } from "@/app/lib/routes";
-import { config } from "@/app/lib/config";
+import { BRAND, config } from "@/app/lib/config";
 import { formatWhatsAppLink } from "@/app/lib/utils";
 import { Dictionary, SiteSettings } from "@/types/definitions";
 
@@ -151,6 +151,16 @@ export default function Footer({
                   {dict.info.faq}
                 </Link>
               </li>
+              {BRAND === "lotus" && (
+                <li>
+                  <Link
+                    className="text-muted-foreground transition hover:text-foreground"
+                    href={`/${lang}/blog`}
+                  >
+                    Blog
+                  </Link>
+                </li>
+              )}
             </ul>
           </FooterSection>
 

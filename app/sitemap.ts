@@ -1,5 +1,6 @@
 import { MetadataRoute } from "next";
 import { db } from "@/db";
+import { BRAND } from "@/app/lib/config";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Read the base URL from environment variables to keep it white-labeled
@@ -26,7 +27,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       });
 
       // B. Add localized Static Pages
-      const staticPages = ["contact", "about", "faq"];
+      const staticPages =
+        BRAND === "lotus"
+          ? ["contact", "about", "faq", "blog"]
+          : ["contact", "about", "faq"];
       staticPages.forEach((page) => {
         sitemapEntries.push({
           url: `${baseUrl}/${lang}/${page}`,
