@@ -37,7 +37,10 @@ export default async function BlogPage() {
   return (
     <section className="mx-auto max-w-4xl px-4 pt-28 pb-16 sm:px-6 md:pt-36">
       <div id="soro-blog"></div>
-      <Script src="https://trysoro.com" strategy="afterInteractive" />
+      <script
+        src="https://app.trysoro.com/api/embed/3df0ed96-6dd7-47e1-8d64-820479cf67e8"
+        defer
+      ></script>
     </section>
   );
 }
