@@ -1,8 +1,8 @@
 import { Metadata } from "next";
-import Script from "next/script";
 import { notFound } from "next/navigation";
 import { BRAND } from "@/app/lib/config";
 import { db } from "@/db";
+import SoroBlog from "@/components/seo/soro-blog";
 
 export async function generateMetadata({
   params,
@@ -29,18 +29,13 @@ export async function generateMetadata({
 }
 
 export default async function BlogPage() {
-  // Strictly isolate Soro to Lotus de Bali
   if (BRAND !== "lotus") {
     notFound();
   }
 
   return (
     <section className="mx-auto max-w-4xl px-4 pt-28 pb-16 sm:px-6 md:pt-36">
-      <div id="soro-blog"></div>
-      <script
-        src="https://app.trysoro.com/api/embed/3df0ed96-6dd7-47e1-8d64-820479cf67e8"
-        defer
-      ></script>
+      <SoroBlog />
     </section>
   );
 }
